@@ -7,6 +7,29 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class AuditLogSchema extends BaseModel {
+  static $columns = ['action', 'actorId', 'createdAt', 'currentHash', 'id', 'payload', 'previousHash', 'sequence', 'userId'] as const
+  $columns = AuditLogSchema.$columns
+  @column()
+  declare action: string
+  @column()
+  declare actorId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currentHash: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare payload: string
+  @column()
+  declare previousHash: string
+  @column()
+  declare sequence: number
+  @column()
+  declare userId: string
+}
+
 export class BatchSchema extends BaseModel {
   static $columns = ['batchNumber', 'costPrice', 'createdAt', 'deletedAt', 'expiryDate', 'id', 'productId', 'quantity', 'receivedDate', 'sellingPrice', 'status', 'updatedAt', 'userId'] as const
   $columns = BatchSchema.$columns

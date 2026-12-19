@@ -3,6 +3,10 @@ import Batch from '#models/batch'
 import type User from '#models/user'
 import { v4 as uuidv4 } from 'uuid'
 import { DateTime } from 'luxon'
+import AuditLogService from '#services/audit_log_service'
+import db from '@adonisjs/lucid/services/db'
+
+const auditLogService = new AuditLogService()
 
 export default class InventoryService {
   /**
@@ -55,6 +59,12 @@ export default class InventoryService {
 
     product.deletedAt = DateTime.now()
     await product.save()
+
+    await auditLogService.logEvent(await db.transaction(), user.id, 'BATCH_DELETED', user.id, {
+      productId,
+      deletedAt: product.deletedAt.toISO(),
+    })
+
     return product
   }
 
@@ -94,19 +104,39 @@ export default class InventoryService {
    * Create a new batch for a product
    */
   public async createBatch(user: User, data: any) {
-    const batch = await Batch.create({
-      id: uuidv4(),
-      userId: user.id,
-      productId: data.productId,
-      batchNumber: data.batchNumber,
-      quantity: data.quantity,
-      receivedDate: DateTime.fromISO(data.receivedDate),
-      expiryDate: DateTime.fromISO(data.expiryDate),
-      costPrice: data.costPrice,
-      sellingPrice: data.sellingPrice,
-      status: 'ACTIVE',
-    })
-    return batch
+    const trx = await db.transaction()
+
+    try {
+      const batch = await Batch.create(
+        {
+          id: uuidv4(),
+          userId: user.id,
+          productId: data.productId,
+          batchNumber: data.batchNumber,
+          quantity: data.quantity,
+          receivedDate: DateTime.fromISO(data.receivedDate),
+          expiryDate: DateTime.fromISO(data.expiryDate),
+          costPrice: data.costPrice,
+          sellingPrice: data.sellingPrice,
+          status: 'ACTIVE',
+        },
+        { client: trx }
+      )
+
+      await auditLogService.logEvent(trx, user.id, 'STOCK_ADJUSTMENT', user.id, {
+        batchId: batch.id,
+        productId: data.productId,
+        quantityAdded: data.quantity,
+        receivedDate: data.receivedDate,
+        action: 'BATCH_CREATED',
+      })
+
+      await trx.commit()
+      return batch
+    } catch (error) {
+      await trx.rollback()
+      throw error
+    }
   }
 
   /**

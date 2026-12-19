@@ -7,6 +7,9 @@ import Batch from '#models/batch'
 import OutboxEvent from '#models/outbox_event'
 import type User from '#models/user'
 import { Exception } from '@adonisjs/core/exceptions'
+import AuditLogService from '#services/audit_log_service'
+
+const auditLogService = new AuditLogService()
 
 export default class SalesService {
   /**
@@ -67,6 +70,17 @@ export default class SalesService {
             batch.status = 'DEPLETED'
           }
           await batch.useTransaction(trx).save()
+
+          await auditLogService.logEvent(trx, user.id, 'STOCK_ADJUSTMENT', user.id, {
+            saleId,
+            productId: item.productId,
+            batchId: batch.id,
+            quantityDeducted: deductQuantity,
+            remainingQuantity: batch.quantity,
+            unitPrice: batch.sellingPrice,
+            subtotal,
+            reason: 'SALE_COMPLETED',
+          })
 
           // Add to sale item collection
           saleItemsToInsert.push({
