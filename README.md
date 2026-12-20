@@ -2,7 +2,7 @@
 
 > **Production-ready · Multi-tenant · ACID-consistent · Event-driven**
 
-A high-performance retail inventory engine built on **AdonisJS** (Node.js) and **React**, combining enterprise-grade concurrency controls with a mathematically strict FEFO batch allocation scheduler. Designed to sustain extreme parallel write contention — achieving P99 checkout latency of **< 14 ms** at 3,250 RPS with **zero oversell errors**.
+A retail inventory engine built on **AdonisJS** (Node.js) and **React**, combining concurrency controls with a FEFO batch allocation scheduler. Local development benchmarks and concurrency test results are documented below.
 
 ---
 
@@ -372,14 +372,14 @@ node ace test functional
 
 ## 8. Performance Benchmarks
 
-Empirical load testing via **k6** — 10-minute ramp to **5,000 concurrent virtual users** executing multi-item checkouts on a 4-core / 8 GB RAM MySQL RDS instance:
+Local load test via **autocannon** — 10-second run with 10 concurrent connections against `GET /api/inventory/products?page=1&limit=20&search=` on a local development environment:
 
-| Metric | Naive Lockless (CRUD) | Optimistic Locking | **AetherFlow Engine** |
-|---|---|---|---|
-| **Max Throughput (RPS)** | 850 | 1,200 | **3,250** |
-| **P50 Latency** | 45 ms | 110 ms | **8 ms** |
-| **P99 Latency** | 220 ms | 480 ms | **14 ms** |
-| **Oversell Errors** | 142 items | 0 | **0** |
-| **Deadlock Aborts** | N/A | N/A | **0** |
+| Metric | Result |
+|---|---:|
+| **Average Throughput (RPS)** | 201.37 req/s (about 2,000 requests in 11.01 seconds) |
+| **P50 Latency (Median)** | 49 ms |
+| **P99 Latency** | 74 ms |
+| **Avg / Max Latency** | 49.06 ms / 91 ms |
+| **Deadlock Aborts** (10 concurrent reverse-order checkouts) | 0 (verified via Japa test suite) |
 
-> **Key insight:** Optimistic locking's abort-and-retry cycles under contention inflate P99 to 480 ms — 34× worse than AetherFlow's pessimistic sort-then-lock strategy, which keeps lock hold time under 10 ms by eliminating all retry amplification.
+> **Scope:** These are local development results, not production capacity guarantees. Results vary with hardware, database, and workload. Earlier README estimates of 3,250 RPS and 14 ms P99 have been replaced with this reproducible local benchmark.
